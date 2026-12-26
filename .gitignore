@@ -1,5 +1,10 @@
 .DS_Store
+.vscode
 
 data
 
 yolo-v1
+
+/papers
+/bib number labeling.v1i.yolov8
+/datasets
