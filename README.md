@@ -1,208 +1,99 @@
 # Bib Detector
 
-Bib Detector is an experimental computer vision pipeline for identifying race bib numbers, tracking runners, and associating bib readings with finish times.
-
-The project is designed around a fixed, high-speed camera pointed at the finish line. A pretrained person detector finds runners, tracking keeps a stable identity across frames, bib-specific localization identifies the bib region, and OCR reads the number. Repeated readings are combined before a result is submitted to a race website or results database.
+Experimental pipeline that reads race bib numbers and records when each runner crosses a finish line.
 
 ## Pipeline
 
-```text
-Fixed camera
-    |
-    v
-Frame capture (60+ fps, fast shutter, synced timestamps)
-    |
-    v
-Person detection + tracking
-    |
-    v
-Bib localization
-    |
-    v
-OCR bib number
-    |
-    v
-Track-level voting
-    |
-    v
-Registered bib validation
-    |
-    v
-Finish timestamp + manual override
-    |
-    v
-REST API or database
-```
+1. Read frames from a video file or a live camera.
+2. Find and track people (pretrained YOLOv8n + ByteTrack).
+3. Find bibs (our own YOLO model) and assign each to a person.
+4. Read the number with EasyOCR.
+5. Vote across frames, ignoring numbers outside the registered range.
+6. When a person's feet cross the finish line, record the time.
+7. Save a photo, write the result and optionally upload it.
 
-### 1. Capture
-
-Capture video from a fixed camera with a frame rate of at least 60 fps and a fast shutter. Synchronize frame timestamps with the race clock and record the starting signal separately. A fixed viewpoint makes finish-line detection and bib-region localization more reliable.
-
-### 2. Person detection and tracking
-
-Use a pretrained YOLO model to detect the `person` class. No person-detection training is required for this stage.
-
-Assign a persistent track ID to each runner with a tracker such as:
-
-- ByteTrack
-- DeepSORT
-
-The track ID links all frames belonging to the same runner and allows readings to be accumulated over time.
-
-### 3. Bib localization
-
-The pretrained person detector does not specifically recognize race bibs. Bib localization can be implemented in either of these ways:
-
-**Recommended for better accuracy:** fine-tune a small YOLO detector for the `bib` class using labelled bib images.
-
-**Training-free fallback:** crop the torso area of each detected person and pass that crop to OCR. This is a useful baseline, but it is less robust to pose, clothing overlap, and camera angle.
-
-This repository currently includes a YOLO bib detector under [`yolo-v1/`](yolo-v1/).
-
-### 4. Number reading
-
-OCR is applied to the bib crop to extract the runner's number. PaddleOCR and EasyOCR are suitable pretrained baselines. Fine-tuning OCR or preprocessing bib crops can improve results for:
-
-- Creased bibs
-- Angled bibs
-- Motion blur
-- Small or partially obscured numbers
-- Unusual bib fonts
-
-Normalize each OCR result as a text or integer bib number, and record a confidence score when available.
-
-### 5. Voting across frames
-
-Each runner usually appears in multiple frames before reaching the finish line. Collect all recognized bib numbers for a track and select the most common valid result.
-
-Voting should prefer:
-
-1. A registered bib number
-2. OCR readings with higher confidence
-3. Results that occur repeatedly across frames
-
-The tracker should retain the readings until the runner crosses the finish line, where the final result is recorded.
-
-### 6. Registered bib validation
-
-A race registration list of approximately 70 bib numbers can be used as a strict validation set. It:
-
-- Removes many OCR substitutions and hallucinated numbers
-- Automatically selects the most likely result among close matches
-- Reduces the need for manual correction
-
-Validation should report unmatched readings for manual review instead of silently accepting a false number.
-
-### 7. Finish time
-
-Record the timestamp for the frame in which a runner's track crosses the defined finish line.
-
-The finishing result can be calculated in two ways:
-
-- **Net time:** finish timestamp minus the runner's start time
-- **Gun time:** finish timestamp minus the race start timestamp
-
-The finish line should be represented by a configurable image-space or physical coordinate to avoid relying on hard-coded pixels.
-
-### 8. Website integration
-
-Send the confirmed result to a race website or results system through:
-
-- A REST endpoint
-- A database insert
-- A message queue or other event-based integration
-
-A typical result contains:
-
-```json
-{
-  "bib": "123",
-  "finish_time": "2026-12-17T11:10:05.182+01:00",
-  "track_id": 42,
-  "confidence": 0.94
-}
-```
-
-Include a manual override interface for race-day corrections. The override should replace or confirm the automatically detected bib and preserve the original detected value for audit purposes.
-
-## Repository layout
-
-```text
-bib-detector/
-├── data/
-│   ├── other_env/       # Additional sample images
-│   └── target_env/      # Race images, extracted frames, and videos
-└── yolo-v1/
-    ├── images/          # Bib training images
-    ├── labels/          # YOLO-format annotations
-    ├── data.yaml        # YOLO dataset configuration
-    ├── classes.txt      # Class names
-    └── runs/
-        ├── detect/train/    # Initial training run
-        ├── detect/train-2/  # Latest training run
-        └── detect/predict/  # Prediction examples
-```
-
-The dataset and model folders are currently excluded by [`.gitignore`](.gitignore). This prevents large race footage and generated training assets from being committed.
-
-## Working with the YOLO bib model
-
-The dataset is configured for the single `bib` class.
-
-```yaml
-names:
-  0: bib
-```
-
-Training outputs and weights can be found in [`yolo-v1/runs/detect/train-2/`](yolo-v1/runs/detect/train-2/). The trained weights are [`yolo-v1/runs/detect/train-2/weights/best.pt`](yolo-v1/runs/detect/train-2/weights/best.pt).
-
-For example, with Ultralytics YOLO installed:
+## Setup
 
 ```bash
-yolo detect train \
-  model=yolo-v1/yolov8n.pt \
-  data=yolo-v1/data.yaml \
-  epochs=100 \
-  imgsz=640
+pip install -r requirements.txt
 ```
 
-Run inference with:
+Put the bib model at `models/best.pt`. `yolov8n.pt` downloads automatically on first run.
+
+## Run
+
+Edit `config.yaml`, then:
 
 ```bash
-yolo detect predict \
-  model=yolo-v1/runs/detect/train-2/weights/best.pt \
-  source=<image-or-video-path> \
-  conf=0.25
+python main.py   # press q in the preview window to quit
 ```
 
-Adjust paths and model parameters for the hardware and dataset used for each race.
+| Setting                                  | Meaning                                             |
+| ---------------------------------------- | --------------------------------------------------- |
+| `live`                                   | `true` uses the camera, `false` uses the video file |
+| `camera_index`                           | Camera number (0, 1, ...) or stream URL             |
+| `video_path`                             | Video to process                                    |
+| `person_model`, `bib_model`              | YOLO weights                                        |
+| `finish_line`                            | Two pixel points, placed at the edges of the course |
+| `start_time_seconds`                     | Time in the video when the race starts              |
+| `min_lap_seconds`                        | Minimum time between two laps for the same bib      |
+| `first_bib`, `last_bib`                  | Valid bib range (`001` is read as `1`)              |
+| `show_video`                             | Show the preview window                             |
+| `results_folder`                         | Folder for all output                               |
+| `results_path`                           | Results CSV                                         |
+| `review_folder`                          | Photos of crossings without a readable bib          |
+| `finishers_folder`                       | Photos of runners with a known bib                  |
+| `upload_url`, `race_id`, `timer_api_key` | Website upload (empty `upload_url` disables it)     |
 
-## Key configuration
+In live mode, press Enter when the race starts. On macOS, the terminal needs camera permission.
 
-The final application should keep these values configurable:
+## Output
 
-- Camera source and frame rate
-- Frame timestamp source
-- Person detector model and confidence threshold
-- Tracker model and track-loss threshold
-- Bib detector model and confidence threshold
-- OCR engine and confidence threshold
-- Finish-line coordinate or plane
-- Race start timestamp
-- Gun-time and net-time rules
-- Registered bib list
-- Results API or database destination
-- Manual override workflow
+Everything is saved in `results/`:
 
-## Accuracy and reliability
+```text
+results/
+    results.csv      # track ID, bib number, elapsed seconds
+    finishers/       # photos of runners with a known bib
+    review/          # photos of crossings to check manually
+```
 
-Recommended operational practices:
+`results.csv` is overwritten for video files and appended in live mode. Photos from earlier runs are not deleted.
 
-- Test with bibs placed in the same position and orientation used on race day
-- Capture several test runs from the actual camera angle
-- Label both clear and difficult bib images for retraining
-- Measure OCR accuracy before relying on automatic submission
-- Use registered bib validation as a second-stage correctness check
-- Require confidence or repeated agreement before publishing a result
-- Keep a manual correction tool available at the finish area
-- Retain ambiguous frame crops for post-race review
+## Website upload
+
+Each crossing is posted as one lap: `race_id`, `bib_number`, `elapsed_ms`. The API key is sent in the `x-timer-key` header, so the website's `/api/laps` route must accept it (`TIMER_API_KEY`). Never commit the real key.
+
+## Layout
+
+```text
+main.py              # runs the pipeline
+config.yaml          # settings
+bibtimer/
+    camera.py        # video file and live camera input
+    track.py         # person detection and tracking
+    read_bib.py      # bib detection, OCR, bib-to-person matching
+    vote.py          # majority vote per track
+    crossing.py      # finish line crossing
+    upload.py        # website upload
+models/best.pt       # bib model
+```
+
+## Status
+
+Works on video files as a first version. Accuracy has not been measured.
+
+Still to do:
+
+- Test live capture from a phone, including latency, frame rate and blur.
+- Measure detection, OCR and timing accuracy on real race footage.
+- Test website upload.
+- Add manual correction for unreadable bibs.
+
+## Known limitations
+
+- Spectators crossing the line are recorded in `results/review/`.
+- A tracking ID that changes near the line can lose votes or miss a crossing.
+- Video timing assumes a constant frame rate.
+- Live processing skips frames when the computer cannot keep up.
+- Restarting a live run resets the race clock.

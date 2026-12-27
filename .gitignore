@@ -3,8 +3,11 @@
 
 data
 
-yolo-v1
+yolov8n.pt
+*.pyc
 
+/models
 /papers
-/bib number labeling.v1i.yolov8
-/datasets
+/results
+/data_own
+/data_big

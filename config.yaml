@@ -1,0 +1,23 @@
+live: false
+camera_index: 0
+
+video_path: data_own/other_env/videos/videoplayback.mp4
+person_model: yolov8n.pt # pretrained, finds people
+bib_model: models/best.pt # your model, finds bibs
+
+finish_line: [[400, 0], [400, 500]] # two pixel points: [x, y]
+start_time_seconds: 0.0 # time in the video when the race starts
+min_lap_seconds: 60 # ignores double counts of the same bib
+
+first_bib: 1
+last_bib: 10000
+
+show_video: true
+results_folder: results
+results_path: results/results.csv
+review_folder: results/review # photos of crossings with no readable bib
+finishers_folder: results/finishers
+
+upload_url: "" # e.g. https://nybrorunclub.dk/api/laps ("" = no upload)
+race_id: ""
+timer_api_key: ""
