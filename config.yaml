@@ -17,6 +17,6 @@ results_path: results/results.csv
 review_folder: results/review # photos of crossings with no readable bib
 finishers_folder: results/finishers
 
-upload_url: "" # e.g. https://nybrorunclub.dk/api/... ("" = no upload)
-race_id: ""
-timer_api_key: ""
+website_url: "" # e.g. https://nybrorunclub.dk ("" = no upload)
+race_id: "" # shown on the race's timer page
+timer_api_key: "" # same as TIMER_API_KEY on the website

@@ -42,7 +42,7 @@ python main.py   # press q in the preview window to quit
 | `results_path`                           | Results CSV                                         |
 | `review_folder`                          | Photos of crossings without a readable bib          |
 | `finishers_folder`                       | Photos of runners with a known bib                  |
-| `upload_url`, `race_id`, `timer_api_key` | Website upload (empty `upload_url` disables it)     |
+| `website_url`, `race_id`, `timer_api_key` | Website upload (empty `website_url` disables it)   |
 
 Live timestamps come from the computer's clock, so keep it synced to internet time. `video_started_at` is an ISO time such as `2026-12-28T10:00:00+01:00`. On macOS, the terminal needs camera permission.
 
@@ -61,15 +61,19 @@ results/
 
 ## Website upload
 
-Every crossing is posted as JSON:
+Setup steps for race day helpers are on the website, at `/admin/video-setup`.
+
+Every crossing is posted to `/api/crossings` as JSON:
 
 ```json
-{ "race_id": "...", "bib_number": 12, "crossed_at": "2026-12-28T09:41:07.250+00:00" }
+{ "race_id": "...", "bib_number": 12, "crossed_at": "2026-12-28T09:41:07.250+00:00", "photo": "<base64 JPEG>" }
 ```
 
-`bib_number` is `null` when the bib could not be read. The API key is sent in the `x-timer-key` header. Never commit the real key.
+`bib_number` is `null` when the bib could not be read. The website keeps the photo only when an official has to check the bib. The API key is sent in the `x-timer-key` header. Never commit the real key.
 
-The website does not accept this format yet. It will need to check the key, turn `crossed_at` into race time and ignore double counts of the same bib. If an upload fails, the detector prints the error and continues; the crossing is still in `results.csv`, but it is not sent again.
+The website ignores crossings unless the race was started with video. It also decides what counts as a lap, and the detector prints its answer.
+
+Uploads run in the background. If one fails, the detector prints the error and continues; the crossing is still in `results.csv`, but it is not sent again. While running, the detector also posts to `/api/detector/heartbeat` every 10 seconds, so the timer page can show that it is connected.
 
 ## Layout
 
@@ -94,8 +98,7 @@ Still to do:
 
 - Test live capture from a phone, including latency, frame rate and blur.
 - Measure detection, OCR and timing accuracy on real race footage.
-- Test website upload.
-- Add manual correction for unreadable bibs.
+- Test website upload on race day.
 
 ## Known limitations
 
