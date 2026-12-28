@@ -4,6 +4,7 @@ import csv
 from pathlib import Path
 
 import cv2
+import numpy as np
 import yaml
 
 from bibtimer.camera import LiveCamera, VideoFile
@@ -13,6 +14,8 @@ from bibtimer.track import PersonTracker
 from bibtimer.upload import Uploader
 from bibtimer.vote import BibVoter
 
+WINDOW_NAME = "bibtimer (q to quit)"
+
 
 def draw(frame, people, voter, finish_line_points):
     cv2.line(frame, finish_line_points[0], finish_line_points[1], (0, 0, 255), 3)
@@ -21,7 +24,14 @@ def draw(frame, people, voter, finish_line_points):
         label = f"id {track_id} bib {voter.winner(track_id)}"
         cv2.rectangle(frame, (left, top), (right, bottom), (0, 255, 0), 2)
         cv2.putText(frame, label, (left, top - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
-    cv2.imshow("bibtimer (q to quit)", frame)
+    cv2.imshow(WINDOW_NAME, frame)
+
+
+def draw_no_video():
+    screen = np.zeros((360, 640, 3), dtype=np.uint8)
+    cv2.putText(screen, "NO VIDEO FROM CAMERA", (90, 170), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 0, 255), 3)
+    cv2.putText(screen, "Runners are not being timed", (125, 220), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
+    cv2.imshow(WINDOW_NAME, screen)
 
 
 def main():
@@ -55,6 +65,22 @@ def main():
         success, frame, captured_at = source.read()  # (height, width, 3)
         if not success:
             break
+
+        if uploader:
+            uploader.has_video = frame is not None
+
+        if frame is None:
+            # Runners moved while we could not see them, so forget where they were.
+            # Otherwise they could seem to cross the line when the video returns.
+            tracker.reset()
+            voter = BibVoter(config["first_bib"], config["last_bib"])
+            finish_line = FinishLine(config["finish_line"])
+
+            if config["show_video"]:
+                draw_no_video()
+                if cv2.waitKey(1) == ord("q"):
+                    break
+            continue
 
         people = tracker.track(frame)
 
@@ -95,7 +121,7 @@ def main():
             if cv2.waitKey(1) == ord("q"):
                 break
 
-    source.video.release()
+    source.close()
     results_file.close()
     cv2.destroyAllWindows()
     if uploader:

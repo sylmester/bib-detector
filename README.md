@@ -46,6 +46,12 @@ python main.py   # press q in the preview window to quit
 
 Live timestamps come from the computer's clock, so keep it synced to internet time. `video_started_at` is an ISO time such as `2026-12-28T10:00:00+01:00`. On macOS, the terminal needs camera permission.
 
+### If the camera stops
+
+An iPhone used through Continuity Camera has to stay locked, still and mounted. The video can pause when it is moved or unlocked. The preview then shows "NO VIDEO FROM CAMERA", and the detector keeps trying the same camera until it is back. Check that the finish line still sits in the right place, because the camera may have moved.
+
+Runners who cross while there is no video are missed. Enter them by hand on the website.
+
 ## Output
 
 Everything is saved in `results/`:
@@ -73,7 +79,7 @@ Every crossing is posted to `/api/crossings` as JSON:
 
 The website ignores crossings unless the race was started with video. It also decides what counts as a lap, and the detector prints its answer.
 
-Uploads run in the background. If one fails, the detector prints the error and continues; the crossing is still in `results.csv`, but it is not sent again. While running, the detector also posts to `/api/detector/heartbeat` every 10 seconds, so the timer page can show that it is connected.
+Uploads run in the background. If one fails, the detector prints the error and continues; the crossing is still in `results.csv`, but it is not sent again. While running, the detector also posts to `/api/detector/heartbeat` every 10 seconds, so the timer page can show that it is connected. It stops doing so while there is no video from the camera.
 
 ## Layout
 
@@ -106,4 +112,5 @@ Still to do:
 - A tracking ID that changes near the line can lose votes or miss a crossing.
 - Video timing assumes a constant frame rate.
 - Live processing skips frames when the computer cannot keep up.
+- Track IDs start again from 1 after the camera has been interrupted.
 - The same runner can be reported twice if their tracking ID changes at the line.

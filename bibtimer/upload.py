@@ -36,6 +36,7 @@ class Uploader:
         self.headers = {"x-timer-key": config["timer_api_key"]}
         self.crossings = queue.Queue()
         self.stopped = threading.Event()
+        self.has_video = True
 
         self.sender = threading.Thread(target=self.send_crossings, daemon=True)
         self.sender.start()
@@ -70,6 +71,10 @@ class Uploader:
     def send_heartbeats(self):
         connected = False
         while not self.stopped.is_set():
+            # Stay silent without video, so the timer page shows the detector as not connected
+            if not self.has_video:
+                self.stopped.wait(1)
+                continue
             # Only print the first success, or every failure
             label = "Connect to website"
             connected = self.post("/api/detector/heartbeat", {"race_id": self.race_id}, label, quiet=connected)
