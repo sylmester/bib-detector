@@ -1,4 +1,4 @@
-"""Run the bib timing pipeline on a video."""
+"""Detect finish line crossings and report when each one happened."""
 
 import csv
 from pathlib import Path
@@ -10,7 +10,7 @@ from bibtimer.camera import LiveCamera, VideoFile
 from bibtimer.crossing import FinishLine
 from bibtimer.read_bib import BibReader, find_owner
 from bibtimer.track import PersonTracker
-from bibtimer.upload import upload_lap
+from bibtimer.upload import upload_crossing
 from bibtimer.vote import BibVoter
 
 
@@ -42,17 +42,15 @@ def main():
     file_mode = "a" if config["live"] else "w"
     results_file = open(config["results_path"], file_mode, newline="")
     results_writer = csv.writer(results_file)
-    results_writer.writerow(["track_id", "bib_number", "elapsed_seconds"])
-
-    last_lap_times = {}  # bib_number -> elapsed_seconds
+    results_writer.writerow(["track_id", "bib_number", "crossed_at"])
 
     if config["live"]:
         source = LiveCamera(config["camera_index"])
     else:
-        source = VideoFile(config["video_path"], config["start_time_seconds"])
+        source = VideoFile(config["video_path"], config["video_started_at"])
 
     while True:
-        success, frame, elapsed_seconds = source.read()  # (height, width, 3)
+        success, frame, captured_at = source.read()  # (height, width, 3)
         if not success:
             break
 
@@ -70,29 +68,24 @@ def main():
                 continue
 
             bib_number = voter.winner(track_id)
-            if bib_number is not None:
-                previous_lap_time = last_lap_times.get(bib_number)
-                if previous_lap_time is not None:
-                    if elapsed_seconds - previous_lap_time < config["min_lap_seconds"]:
-                        continue
-                last_lap_times[bib_number] = elapsed_seconds
-
+            file_time = captured_at.strftime("%Y%m%dT%H%M%S.%fZ")
             if bib_number is None:
                 folder = review_folder
-                file_name = f"track_{track_id}_time_{elapsed_seconds:.2f}.jpg"
+                file_name = f"track_{track_id}_time_{file_time}.jpg"
             else:
                 folder = finishers_folder
-                file_name = f"bib_{bib_number}_time_{elapsed_seconds:.2f}.jpg"
+                file_name = f"bib_{bib_number}_time_{file_time}.jpg"
 
             left, top, right, bottom = box
             cv2.imwrite(str(folder / file_name), frame[top:bottom, left:right])
 
-            print(f"track {track_id}  bib {bib_number}  time {elapsed_seconds:.2f}")
-            results_writer.writerow([track_id, bib_number, f"{elapsed_seconds:.2f}"])
+            crossed_at = captured_at.isoformat(timespec="milliseconds")
+            print(f"track {track_id}  bib {bib_number}  crossed at {crossed_at}")
+            results_writer.writerow([track_id, bib_number, crossed_at])
             results_file.flush()
 
-            if bib_number is not None and config["upload_url"]:
-                upload_lap(config, bib_number, elapsed_seconds)
+            if config["upload_url"]:
+                upload_crossing(config, bib_number, captured_at)
 
         if config["show_video"]:
             draw(frame, people, voter, config["finish_line"])

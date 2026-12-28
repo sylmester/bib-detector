@@ -6,8 +6,7 @@ person_model: yolov8n.pt # pretrained, finds people
 bib_model: models/best.pt # your model, finds bibs
 
 finish_line: [[400, 0], [400, 500]] # two pixel points: [x, y]
-start_time_seconds: 0.0 # time in the video when the race starts
-min_lap_seconds: 60 # ignores double counts of the same bib
+video_started_at: "" # when the recording started, e.g. "2026-12-28T10:00:00+01:00" ("" = now)
 
 first_bib: 1
 last_bib: 10000
@@ -18,6 +17,6 @@ results_path: results/results.csv
 review_folder: results/review # photos of crossings with no readable bib
 finishers_folder: results/finishers
 
-upload_url: "" # e.g. https://nybrorunclub.dk/api/laps ("" = no upload)
+upload_url: "" # e.g. https://nybrorunclub.dk/api/... ("" = no upload)
 race_id: ""
 timer_api_key: ""

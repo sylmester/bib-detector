@@ -1,6 +1,6 @@
 # Bib Detector
 
-Experimental pipeline that reads race bib numbers and records when each runner crosses a finish line.
+Experimental pipeline that reads race bib numbers and reports the time of day when each runner crosses a finish line. It keeps no race clock: start times, lap times and results belong to the website.
 
 ## Pipeline
 
@@ -9,8 +9,8 @@ Experimental pipeline that reads race bib numbers and records when each runner c
 3. Find bibs (our own YOLO model) and assign each to a person.
 4. Read the number with EasyOCR.
 5. Vote across frames, ignoring numbers outside the registered range.
-6. When a person's feet cross the finish line, record the time.
-7. Save a photo, write the result and optionally upload it.
+6. When a person's feet cross the finish line, record the timestamp (UTC).
+7. Save a photo, write the crossing and optionally upload it.
 
 ## Setup
 
@@ -35,8 +35,7 @@ python main.py   # press q in the preview window to quit
 | `video_path`                             | Video to process                                    |
 | `person_model`, `bib_model`              | YOLO weights                                        |
 | `finish_line`                            | Two pixel points, placed at the edges of the course |
-| `start_time_seconds`                     | Time in the video when the race starts              |
-| `min_lap_seconds`                        | Minimum time between two laps for the same bib      |
+| `video_started_at`                       | When the recording started (empty means now)        |
 | `first_bib`, `last_bib`                  | Valid bib range (`001` is read as `1`)              |
 | `show_video`                             | Show the preview window                             |
 | `results_folder`                         | Folder for all output                               |
@@ -45,7 +44,7 @@ python main.py   # press q in the preview window to quit
 | `finishers_folder`                       | Photos of runners with a known bib                  |
 | `upload_url`, `race_id`, `timer_api_key` | Website upload (empty `upload_url` disables it)     |
 
-In live mode, press Enter when the race starts. On macOS, the terminal needs camera permission.
+Live timestamps come from the computer's clock, so keep it synced to internet time. `video_started_at` is an ISO time such as `2026-12-28T10:00:00+01:00`. On macOS, the terminal needs camera permission.
 
 ## Output
 
@@ -53,7 +52,7 @@ Everything is saved in `results/`:
 
 ```text
 results/
-    results.csv      # track ID, bib number, elapsed seconds
+    results.csv      # track ID, bib number, crossing time (UTC)
     finishers/       # photos of runners with a known bib
     review/          # photos of crossings to check manually
 ```
@@ -62,7 +61,15 @@ results/
 
 ## Website upload
 
-Each crossing is posted as one lap: `race_id`, `bib_number`, `elapsed_ms`. The API key is sent in the `x-timer-key` header, so the website's `/api/laps` route must accept it (`TIMER_API_KEY`). Never commit the real key.
+Every crossing is posted as JSON:
+
+```json
+{ "race_id": "...", "bib_number": 12, "crossed_at": "2026-12-28T09:41:07.250+00:00" }
+```
+
+`bib_number` is `null` when the bib could not be read. The API key is sent in the `x-timer-key` header. Never commit the real key.
+
+The website does not accept this format yet. It will need to check the key, turn `crossed_at` into race time and ignore double counts of the same bib. If an upload fails, the detector prints the error and continues; the crossing is still in `results.csv`, but it is not sent again.
 
 ## Layout
 
@@ -96,4 +103,4 @@ Still to do:
 - A tracking ID that changes near the line can lose votes or miss a crossing.
 - Video timing assumes a constant frame rate.
 - Live processing skips frames when the computer cannot keep up.
-- Restarting a live run resets the race clock.
+- The same runner can be reported twice if their tracking ID changes at the line.
