@@ -10,7 +10,7 @@ from bibtimer.camera import LiveCamera, VideoFile
 from bibtimer.crossing import FinishLine
 from bibtimer.read_bib import BibReader, find_owner
 from bibtimer.track import PersonTracker
-from bibtimer.upload import upload_crossing
+from bibtimer.upload import Uploader
 from bibtimer.vote import BibVoter
 
 
@@ -43,6 +43,8 @@ def main():
     results_file = open(config["results_path"], file_mode, newline="")
     results_writer = csv.writer(results_file)
     results_writer.writerow(["track_id", "bib_number", "crossed_at"])
+
+    uploader = Uploader(config) if config["website_url"] else None
 
     if config["live"]:
         source = LiveCamera(config["camera_index"])
@@ -77,15 +79,16 @@ def main():
                 file_name = f"bib_{bib_number}_time_{file_time}.jpg"
 
             left, top, right, bottom = box
-            cv2.imwrite(str(folder / file_name), frame[top:bottom, left:right])
+            photo = frame[top:bottom, left:right]
+            cv2.imwrite(str(folder / file_name), photo)
 
             crossed_at = captured_at.isoformat(timespec="milliseconds")
             print(f"track {track_id}  bib {bib_number}  crossed at {crossed_at}")
             results_writer.writerow([track_id, bib_number, crossed_at])
             results_file.flush()
 
-            if config["upload_url"]:
-                upload_crossing(config, bib_number, captured_at)
+            if uploader:
+                uploader.add(bib_number, captured_at, photo)
 
         if config["show_video"]:
             draw(frame, people, voter, config["finish_line"])
@@ -95,6 +98,8 @@ def main():
     source.video.release()
     results_file.close()
     cv2.destroyAllWindows()
+    if uploader:
+        uploader.close()
 
 
 if __name__ == "__main__":
