@@ -25,7 +25,7 @@ Put the bib model at `models/best.pt`. `yolov8n.pt` downloads automatically on f
 Edit `config.yaml`, then:
 
 ```bash
-python main.py   # press q in the preview window to quit
+python main.py   # in the preview window: r starts and stops recording, q quits
 ```
 
 | Setting                                  | Meaning                                             |
@@ -38,6 +38,7 @@ python main.py   # press q in the preview window to quit
 | `video_started_at`                       | When the recording started (empty means now)        |
 | `first_bib`, `last_bib`                  | Valid bib range (`001` is read as `1`)              |
 | `show_video`                             | Show the preview window                             |
+| `save_video`                             | `true` saves the preview as a video from the start (not set means `false`) |
 | `results_folder`                         | Folder for all output                               |
 | `results_path`                           | Results CSV                                         |
 | `review_folder`                          | Photos of crossings without a readable bib          |
@@ -45,6 +46,14 @@ python main.py   # press q in the preview window to quit
 | `website_url`, `race_id`, `timer_api_key` | Website upload (empty `website_url` disables it)   |
 
 Live timestamps come from the computer's clock, so keep it synced to internet time. `video_started_at` is an ISO time such as `2026-12-28T10:00:00+01:00`. On macOS, the terminal needs camera permission.
+
+The preview shows runners in green, bibs in yellow and the finish line in red.
+
+### Record the preview
+
+Press `r` in the preview window to start recording and `r` again to stop. Each recording becomes an MP4 in `results/videos/`, with the boxes drawn in and without sound. It plays at real speed, but live video looks less smooth when the computer cannot keep up. Recording uses extra processing power.
+
+To keep the original quality and frame rate, film with the phone's own camera app instead. Then set `live: false`, `video_path` to that file, and add the line `save_video: true`. Move `finish_line` to fit that video, and leave `website_url` empty so the crossings are not sent to a race. This overwrites `results.csv`, so copy that file first if it holds results you need.
 
 ### If the camera stops
 
@@ -61,6 +70,7 @@ results/
     results.csv      # track ID, bib number, crossing time (UTC)
     finishers/       # photos of runners with a known bib
     review/          # photos of crossings to check manually
+    videos/          # recordings of the preview
 ```
 
 `results.csv` is overwritten for video files and appended in live mode. Photos from earlier runs are not deleted.
@@ -92,6 +102,7 @@ bibtimer/
     read_bib.py      # bib detection, OCR, bib-to-person matching
     vote.py          # majority vote per track
     crossing.py      # finish line crossing
+    record.py        # saves the preview as a video
     upload.py        # website upload
 models/best.pt       # bib model
 ```

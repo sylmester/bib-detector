@@ -3,4 +3,5 @@ easyocr
 opencv-python
 pyyaml
 requests
+imageio-ffmpeg
 pyobjc-framework-AVFoundation; sys_platform == "darwin"
