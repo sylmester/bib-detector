@@ -49,6 +49,8 @@ def list_mac_cameras():
 class LiveCamera:
     """Only the newest frame, timed by when it arrived."""
 
+    frames_per_second = 30  # for saved videos; the real rate varies
+
     def __init__(self, camera_index):
         self.camera_index = camera_index
         self.camera_id = None  # macOS only, known once the camera has opened
